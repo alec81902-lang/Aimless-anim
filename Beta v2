@@ -1,0 +1,1089 @@
+do
+local getinfo = getinfo or debug.getinfo
+local DEBUG = false
+local Hooked = {}
+
+local Detected, Kill
+
+setthreadidentity(2)
+--LPH_NO_VIRTUALIZE(function()
+for i, v in getgc(true) do
+    if typeof(v) == "table" then
+        local DetectFunc = rawget(v, "Detected")
+        local KillFunc = rawget(v, "Kill")
+    
+        if typeof(DetectFunc) == "function" and not Detected then
+            Detected = DetectFunc
+            
+            local Old; Old = hookfunction(Detected, function(Action, Info, NoCrash)
+                if Action ~= "_" then
+                    if DEBUG then
+                        warn(`Adonis AntiCheat flagged\nMethod: {Action}\nInfo: {Info}`)
+                    end
+                end
+                
+                return true
+            end)
+
+            table.insert(Hooked, Detected)
+        end
+
+        if rawget(v, "Variables") and rawget(v, "Process") and typeof(KillFunc) == "function" and not Kill then
+            Kill = KillFunc
+            local Old; Old = hookfunction(Kill, function(Info)
+                if DEBUG then
+                    warn(`Adonis AntiCheat tried to kill (fallback): {Info}`)
+                end
+            end)
+
+            table.insert(Hooked, Kill)
+        end
+    end
+end
+
+local Old; Old = hookfunction(getrenv().debug.info, newcclosure(function(...)
+    local LevelOrFunc, Info = ...
+
+    if Detected and LevelOrFunc == Detected then
+        if DEBUG then
+            warn(`Adonis Bypassed!`)
+        end
+
+        return coroutine.yield(coroutine.running())
+    end
+    
+    return Old(...)
+end))
+--end)()
+-- setthreadidentity(9)
+setthreadidentity(7)
+end
+
+    --// Services
+    local Debris = game:GetService('Debris')
+    local Players = game:GetService("Players")
+    local UserInputService = game:GetService("UserInputService")
+    local Workspace = game:GetService("Workspace")
+    local Lighting = game:GetService("Lighting")
+    local RunService = game:GetService("RunService")
+    local TweenService = game:GetService("TweenService")
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+    local CC = Workspace.CurrentCamera
+    --// Variables
+    local LocalPlayer = Players.LocalPlayer
+    local Camera = Workspace:FindFirstChildWhichIsA("Camera")
+
+    --// Script Table
+    local XrgeTables = {
+        Functions = {},
+        Folders = {},
+        Parts = {},
+        Locals = {
+            Target = nil,
+            IsTargetting = false,
+            Resolver = {
+                OldTick = os.clock(),
+                OldPos = Vector3.new(0, 0, 0),
+                ResolvedVelocity = Vector3.new(0, 0, 0)
+            },
+            AutoSelectTick = tick(),
+            AntiAimViewer = {
+                MouseRemoteFound = false,
+                MouseRemote = nil,
+                MouseRemoteArgs = nil,
+                MouseRemotePositionIndex = nil
+            },
+            Gun = {
+                PreviousGun = nil,
+                PreviousAmmo = 999,
+                Shotguns = {"[Double-Barrel SG]", "[TacticalShotgun]", "[Shotgun]"}
+            },
+            JumpOffset = 0,
+            BulletPath = {
+                [4312377180] = Workspace:FindFirstChild("MAP") and Workspace.MAP:FindFirstChild("Ignored") or nil,
+                [1008451066] = Workspace:FindFirstChild("Ignored") and Workspace.Ignored:FindFirstChild("Siren") and Workspace.Ignored.Siren:FindFirstChild("Radius") or nil,
+                [3985694250] = Workspace and Workspace:FindFirstChild("Ignored") or nil,
+                [5106782457] = Workspace and Workspace:FindFirstChild("Ignored") or nil,
+                [4937639028] = Workspace and Workspace:FindFirstChild("Ignored") or nil,
+                [1958807588] = Workspace and Workspace:FindFirstChild("Ignored") or nil
+            },
+            SavedCFrame = nil,
+            NetworkPreviousTick = tick(),
+            NetworkShouldSleep = false,
+            FFlags = {
+      }
+            ,OriginalVelocity = {},
+            RotationAngle = 0
+        },
+        Utility = {
+            Drawings = {},
+            EspCache = {}
+        },
+        Connections = {
+            GunConnections = {}
+        },
+        AuraIgnoreFolder = Instance.new("Folder", game:GetService("Workspace"))
+    }
+
+    --// Xrge Table
+    local XrgeLol = {
+        Combat = {
+            Enabled = false,
+            AimPart = "HumanoidRootPart",
+            Silent = false,
+            BetaAirshot = false,
+            TriggerBot = {
+                Enabled = false,
+                Delay = 0,
+                TargeyOnly = false,
+                FOV = {
+                    Size = 80
+                }
+            },
+            Camera = false,
+            EasingStyle = "Sine",
+            EasingDirection = "Out",
+            Alerts = true,
+            LookAt = false,
+            Spectate = false,
+            PingBased = false,
+            UseIndex = false,
+            AntiAimViewer = false,
+            AutoSelect = {
+                Enabled = false,
+                Cooldown = {
+                    Enabled = false,
+                    Amount = 0.5
+                }
+            },
+            Checks = {
+                Enabled = false,
+                Knocked = false,
+                Crew = false,
+                Wall = false,
+                Grabbed = false,
+                Vehicle = false
+            },
+            Smoothing = {
+                Horizontal = 1,
+                Vertical = 1
+            },
+            Prediction = {
+                Horizontal = 0.134,
+                Vertical = 0.134
+            },
+            Resolver = {
+                Enabled = false,
+                Smoothness = 0.5
+            },
+            Fov = {
+                Radius = 80
+            },
+            Air = {
+                Enabled = true,
+                AirAimPart = {
+                    Enabled = false,
+                    HitPart = "LowerTorso"
+                },
+                JumpOffset = {
+                    Enabled = false,
+                    Offset = 0
+                }
+            }
+        },
+        AntiAim = {
+            XHAHAHAHA = false,
+            XHAHAHAHA2 = false,
+            XHAHAHAHA3 = false,
+            VelocitySpoofer = {
+                Enabled = false,
+                Type = "Underground",
+                Roll = 0,
+                Pitch = 0,
+                Yaw = 0
+            },
+            CSync = {
+                Enabled = false,
+                Spoof = false,
+                Type = "Target Strafe",
+                RandomDistance = 10,
+                Custom = {
+                    X = 0,
+                    Y = 0,
+                    Z = 0
+                },
+                TargetStrafe = {
+                    Speed = 1,
+                    Distance = 1,
+                    Height = 1
+                }
+            },
+            Network = {
+                Enabled = false,
+                WalkingCheck = false,
+                Amount = 0.05
+            },
+            VelocityDesync = {
+                Enabled = false,
+                Range = 1
+            },
+            FFlagDesync = {
+                Enabled = false,
+                SetNew = false,
+                FFlags = {"S2PhysicsSenderRate"}, 
+                SetNewAmount = 1,
+                Amount = 1
+            },
+        },
+        Misc = {
+            Movement = {
+                Macro = {
+                    Enabled = false,
+                    Speed = 0.1,
+                },
+                Speed = {
+                    Enabled = false,
+                    Amount = 1
+                },
+            },
+            Exploits = {
+                Enabled = false,
+                NoRecoil = false,
+                NoJumpCooldown = false,
+                NoSlowDown = false
+            }
+        }
+    }
+
+do
+local TriggerBotTarget
+local TriggerBotFovRadius = XrgeLol.Combat.TriggerBot.FOV.Size*3
+
+function UpdateFOVCuh()
+TriggerBotFovRadius = XrgeLol.Combat.TriggerBot.FOV.Size*3
+end
+local IgnoreList = {LocalPlayer.Character, Camera}
+local function PartTrigguhVisible(Part)
+    if Part and Part.Head then
+        local Hit = workspace:FindPartOnRayWithIgnoreList(
+            Ray.new(Camera.CFrame.Position, Part.Head.Position - Camera.CFrame.Position), IgnoreList)
+        if Hit and Hit:IsDescendantOf(Part) then
+            return true
+        end
+        return false
+    else
+        return true
+    end
+end
+local function LocateTheseNiggas()
+    local players = game:GetService("Players")
+    local localPlayer = players.LocalPlayer
+    local closestPlayer
+    local closestDistance = math.huge
+    local centerPos = Vector2.new(workspace.CurrentCamera.ViewportSize.X / 2, workspace.CurrentCamera.ViewportSize.Y / 2)
+    for _, player in ipairs(players:GetPlayers()) do
+        if player ~= localPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            if not XrgeLol.Combat.TriggerBot.TargetOnly or player == XrgeTables.Locals.Target and XrgeTables.Locals.IsTargetting then
+            local part = player.Character.HumanoidRootPart
+            local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
+            if onScreen then
+                local distanceToCenter = (centerPos - Vector2.new(screenPos.X, screenPos.Y)).Magnitude
+
+                if PartTrigguhVisible(player.Character) and distanceToCenter < closestDistance and distanceToCenter <= TriggerBotFovRadius then
+                    closestPlayer = player
+                    closestDistance = distanceToCenter
+                end
+            end
+        end
+        end
+    end
+    return closestPlayer
+end
+
+game:GetService("RunService").RenderStepped:Connect(function()
+    TriggerBotTarget = LocateTheseNiggas()
+    UpdateFOVCuh()
+    if XrgeLol.Combat.TriggerBot.Enabled then
+    if TriggerBotTarget and LocalPlayer.Character:FindFirstChildWhichIsA("Tool") ~= nil then
+    task.wait(XrgeLol.Combat.TriggerBot.Delay)
+    LocalPlayer.Character:FindFirstChildOfClass("Tool"):Activate()
+    end
+    end
+end)
+end
+
+
+local ZPred = tonumber(XrgeLol.Combat.Prediction.Horizontal)
+
+    --// Functions
+    do
+        --// Utility Functions
+        do
+            XrgeTables.Functions.WorldToScreen = function(Position: Vector3)
+                if not Position then return end
+
+                local ViewportPointPosition, OnScreen = Camera:WorldToViewportPoint(Position)
+                local ScreenPosition = Vector2.new(ViewportPointPosition.X, ViewportPointPosition.Y)
+                return {
+                    Position = ScreenPosition,
+                    OnScreen = OnScreen
+                }
+            end
+
+            XrgeTables.Functions.Connection = function(ConnectionType: any, Function: any)
+                local Connection = ConnectionType:Connect(Function)
+                return Connection
+            end
+
+            XrgeTables.Functions.MoveMouse = function(Position: Vector2, SmoothingX: number, SmoothingY: number)
+                local MousePosition = UserInputService:GetMouseLocation()
+
+                mousemoverel((Position.X - MousePosition.X) / SmoothingX, (Position.Y - MousePosition.Y) / SmoothingY)
+            end
+
+            XrgeTables.Functions.CreateDrawing = function(DrawingType: string, Properties: any)
+                local DrawingObject = Drawing.new(DrawingType)
+
+                for Property, Value in pairs(Properties) do
+                    DrawingObject[Property] = Value
+                end
+                return DrawingObject
+            end
+
+            XrgeTables.Functions.WallCheck = function(Part: any)
+                local RayCastParams = RaycastParams.new()
+                RayCastParams.FilterType = Enum.RaycastFilterType.Exclude
+                RayCastParams.IgnoreWater = true
+                RayCastParams.FilterDescendantsInstances = XrgeTables.AuraIgnoreFolder:GetChildren()
+
+                local CameraPosition = Camera.CFrame.Position
+                local Direction = (Part.Position - CameraPosition).Unit
+                local RayCastResult = workspace:Raycast(CameraPosition, Direction * 10000, RayCastParams)
+
+                return RayCastResult.Instance and RayCastResult.Instance == Part
+            end
+
+            XrgeTables.Functions.Create = function(ObjectType: string, Properties: any)
+                local Object = Instance.new(ObjectType)
+
+                for Property, Value in pairs(Properties) do
+                    Object[Property] = Value
+                end
+                return Object
+            end
+
+            XrgeTables.Functions.GetGun = function(Player: any)
+                local Info = {
+                    Tool = nil,
+                    Ammo = nil,
+                    IsGunEquipped = false
+                }
+
+                local Tool = Player.Character:FindFirstChildWhichIsA("Tool")
+
+                if not Tool then return end
+
+                if game.GameId == 1958807588 then
+                    local ArmoryGun = Player.Information.Armory:FindFirstChild(Tool.Name)
+                    if ArmoryGun then
+                        Info.Tool = Tool
+                        Info.Ammo = ArmoryGun.Ammo.Normal
+                        Info.IsGunEquipped = true
+                    else
+                        for _, Object in pairs(Tool:GetChildren()) do
+                            if Object.Name:lower():find("ammo") and not Object.Name:lower():find("max") then
+                                Info.Tool = Tool
+                                Info.IsGunEquipped = true
+                                Info.Ammo = Object
+                            end
+                        end
+                    end
+                elseif game.GameId == 3634139746 then
+                    for _, Object in pairs(Tool:getdescendants()) do
+                        if Object.Name:lower():find("ammo") and not Object.Name:lower():find("max") and not Object.Name:lower():find("no") then
+                            Info.Tool = Tool
+                            Info.Ammo = Object
+                            Info.IsGunEquipped = true
+                        end
+                    end
+                else
+                    for _, Object in pairs(Tool:GetChildren()) do
+                        if Object.Name:lower():find("ammo") and not Object.Name:lower():find("max") then
+                            Info.Tool = Tool
+                            Info.IsGunEquipped = true
+                            Info.Ammo = Object
+                        end
+                    end
+                end
+
+
+                return Info
+            end
+
+            XrgeTables.Functions.Rotate = function(Vector, Origin, Angle)
+                local CosA = math.cos(Angle)
+                local SinA = math.sin(Angle)
+                local X = Vector.X - Origin.X
+                local Y = Vector.Y - Origin.Y
+                local NewX = X * CosA - Y * SinA
+                local NewY = X * SinA + Y * CosA
+                return Vector2.new(NewX + Origin.x, NewY + Origin.y)
+            end
+        end
+        --// General Functions
+        do
+            XrgeTables.Functions.GetClosestPlayerNumbah = function()
+                local Radius = XrgeLol.Combat.AutoSelect.Enabled and XrgeLol.Combat.Fov.Radius or math.huge
+                local ClosestPlayer
+                local Mouse = UserInputService:GetMouseLocation()
+
+                for _, Player in pairs(Players:GetPlayers()) do
+                    if Player ~= LocalPlayer then
+                        --// Variables
+                        local ScreenPosition = XrgeTables.Functions.WorldToScreen(Player.Character.HumanoidRootPart.Position)
+                        local Distance = ((workspace.CurrentCamera.ViewportSize * 0.5) - ScreenPosition.Position).Magnitude
+
+                        --// OnScreen Check
+                        if not ScreenPosition.OnScreen then continue end
+
+                        --// Checks
+                        if (XrgeLol.Combat.Checks.Enabled and (XrgeLol.Combat.Checks.Vehicle and Player.Character:FindFirstChild("[CarHitBox]")) or (XrgeLol.Combat.Checks.Knocked and Player.Character.BodyEffects["K.O"].Value == true) or (XrgeLol.Combat.Checks.Grabbed and Player.Character:FindFirstChild("GRABBING_CONSTRAINT")) or (XrgeLol.Combat.Checks.Crew and Player.DataFolder.Information.Crew.Value == LocalPlayer.DataFolder.Information.Crew.Value) or (XrgeLol.Combat.Checks.Wall and XrgeTables.Functions.WallCheck(Player.Character.PrimaryPart))) then continue end
+
+                        if (Distance <= Radius) then
+                            Radius = Distance
+                            ClosestPlayer = Player
+                        end
+                    end
+                end
+
+                return ClosestPlayer
+            end
+            XrgeTables.Functions.GetClosestPlayer = function()
+                local Radius = XrgeLol.Combat.AutoSelect.Enabled and XrgeLol.Combat.Fov.Radius or math.huge
+                local ClosestPlayer
+                local Mouse = UserInputService:GetMouseLocation()
+
+                for _, Player in pairs(Players:GetPlayers()) do
+                    if Player ~= LocalPlayer then
+                        --// Variables
+                        local ScreenPosition = XrgeTables.Functions.WorldToScreen(Player.Character.HumanoidRootPart.Position)
+                        local Distance = (Mouse - ScreenPosition.Position).Magnitude
+
+                        --// OnScreen Check
+                        if not ScreenPosition.OnScreen then continue end
+
+                        --// Checks
+                        if (XrgeLol.Combat.Checks.Enabled and (XrgeLol.Combat.Checks.Vehicle and Player.Character:FindFirstChild("[CarHitBox]")) or (XrgeLol.Combat.Checks.Knocked and Player.Character.BodyEffects["K.O"].Value == true) or (XrgeLol.Combat.Checks.Grabbed and Player.Character:FindFirstChild("GRABBING_CONSTRAINT")) or (XrgeLol.Combat.Checks.Crew and Player.DataFolder.Information.Crew.Value == LocalPlayer.DataFolder.Information.Crew.Value) or (XrgeLol.Combat.Checks.Wall and XrgeTables.Functions.WallCheck(Player.Character.PrimaryPart))) then continue end
+
+                        if (Distance < Radius) then
+                            Radius = Distance
+                            ClosestPlayer = Player
+                        end
+                    end
+                end
+
+                return ClosestPlayer
+            end
+
+            XrgeTables.Functions.GetTargetPredictedPosition = function()
+                local BodyPart = XrgeTables.Locals.Target.Character[XrgeLol.Combat.AimPart]
+                local Velocity = XrgeLol.Combat.Resolver.Enabled and Vector3.new(XrgeTables.Locals.Resolver.ResolvedVelocity.X*XrgeLol.Combat.Prediction.Horizontal, math.clamp(XrgeTables.Locals.Resolver.ResolvedVelocity.Y,-10,50)*XrgeLol.Combat.Prediction.Vertical,XrgeTables.Locals.Resolver.ResolvedVelocity.Z*ZPred) or Vector3.new(XrgeTables.Locals.Target.Character.HumanoidRootPart.AssemblyLinearVelocity.X*XrgeLol.Combat.Prediction.Horizontal,math.clamp(XrgeTables.Locals.Target.Character.HumanoidRootPart.AssemblyLinearVelocity.Y,-10,50)*XrgeLol.Combat.Prediction.Vertical,XrgeTables.Locals.Target.Character.HumanoidRootPart.AssemblyLinearVelocity.Z*ZPred)
+                local Position = BodyPart.CFrame + Velocity
+
+                if XrgeLol.Combat.Air.Enabled and XrgeLol.Combat.Air.JumpOffset.Enabled then
+                    Position = Position + Vector3.new(0, XrgeTables.Locals.JumpOffset, 0)
+                end
+                return Position
+            end
+
+            XrgeTables.Functions.Resolve = function()
+                if XrgeLol.Combat.Enabled and XrgeLol.Combat.Resolver.Enabled and XrgeTables.Locals.IsTargetting and XrgeTables.Locals.Target then
+                    local function lerp(a, b, t)
+                        return a + (b - a) * t
+                    end
+
+                    XrgeTables.Locals.Resolver.OldPos = XrgeTables.Locals.Resolver.OldPos
+                    XrgeTables.Locals.Resolver.OldTick = XrgeTables.Locals.Resolver.OldTick or os.clock()
+
+                    local CurrentTime = os.clock()
+                    task.wait(0.055)
+                    local CurrentPosition = XrgeTables.Locals.Target.Character.HumanoidRootPart.Position
+                    local NewTime = os.clock()
+
+                    local TimeDifference = NewTime - XrgeTables.Locals.Resolver.OldTick
+                    if TimeDifference == 0 then return end
+
+                    local RawVelocity = (CurrentPosition - XrgeTables.Locals.Resolver.OldPos) / TimeDifference
+
+                    XrgeTables.Locals.Resolver.ResolvedVelocity = XrgeTables.Locals.Resolver.ResolvedVelocity or RawVelocity
+                    XrgeTables.Locals.Resolver.ResolvedVelocity = lerp(XrgeTables.Locals.Resolver.ResolvedVelocity, RawVelocity, XrgeLol.Combat.Resolver.Smoothness)
+                    XrgeTables.Locals.Resolver.OldPos = CurrentPosition
+                    XrgeTables.Locals.Resolver.OldTick = NewTime
+                end
+            end
+
+            XrgeTables.Functions.MouseAim = function()
+                if XrgeLol.Combat.Enabled and XrgeLol.Combat.Camera and XrgeTables.Locals.IsTargetting and XrgeTables.Locals.Target then
+                    local LalaPosition = (XrgeTables.Functions.GetTargetPredictedPosition().Position)
+                    Smoothness = tonumber(XrgeLol.Combat.Smoothing.Horizontal)
+                    LookPosition = CFrame.new(CC.CFrame.p, LalaPosition)
+                    CC.CFrame = CC.CFrame:Lerp(LookPosition, Smoothness, Enum.EasingStyle[XrgeLol.Combat.EasingStyle], Enum.EasingDirection[XrgeLol.Combat.EasingDirection])
+                end
+            end
+
+            XrgeTables.Functions.AutoSelect = function()
+                if (XrgeLol.Combat.Enabled and XrgeLol.Combat.AutoSelect.Enabled) and (tick() - XrgeTables.Locals.AutoSelectTick >= XrgeLol.Combat.AutoSelect.Cooldown.Amount and XrgeLol.Combat.AutoSelect.Cooldown.Enabled or true) then
+                    local NewTarget = XrgeTables.Functions.GetClosestPlayerNumbah()
+                    XrgeTables.Locals.Target = NewTarget or nil
+                    XrgeTables.Locals.IsTargetting =  NewTarget and true or false
+                    XrgeTables.Locals.AutoSelectTick = tick()
+                end
+            end
+
+            XrgeTables.Functions.GunEvents = function()
+                local CurrentGun = XrgeTables.Functions.GetGun(LocalPlayer)
+                if CurrentGun and CurrentGun.IsGunEquipped and CurrentGun.Tool then
+                    if CurrentGun.Tool ~= XrgeTables.Locals.Gun.PreviousGun then
+                        XrgeTables.Locals.Gun.PreviousGun = CurrentGun.Tool
+                        XrgeTables.Locals.Gun.PreviousAmmo = 999
+                        --// Connections
+                        for _, Connection in pairs(XrgeTables.Connections.GunConnections) do
+                            Connection:Disconnect()
+                        end
+                        XrgeTables.Connections.GunConnections = {}
+                    end
+
+                    if not XrgeTables.Connections.GunConnections["GunActivated"] and XrgeLol.Combat.Enabled and XrgeLol.Combat.Silent and XrgeTables.Locals.AntiAimViewer.MouseRemoteFound then
+                        XrgeTables.Connections.GunConnections["GunActivated"] = XrgeTables.Functions.Connection(CurrentGun.Tool.Activated, function()
+                            if XrgeTables.Locals.IsTargetting and XrgeTables.Locals.Target then
+                                if XrgeLol.Combat.AntiAimViewer then
+                                    local Arguments = XrgeTables.Locals.AntiAimViewer.MouseRemoteArgs
+
+                                    Arguments[XrgeTables.Locals.AntiAimViewer.MouseRemotePositionIndex] = (XrgeTables.Functions.GetTargetPredictedPosition().Position)
+                                    XrgeTables.Locals.AntiAimViewer.MouseRemote:FireServer(unpack(Arguments))
+                                end
+                            end
+                        end)
+                    end
+                end
+            end
+
+            XrgeTables.Functions.Air = function()
+                if XrgeLol.Combat.Enabled and XrgeTables.Locals.IsTargetting and XrgeTables.Locals.Target and XrgeLol.Combat.Air.Enabled then
+                    local Humanoid = XrgeTables.Locals.Target.Character.Humanoid
+
+                    if Humanoid:GetState() == Enum.HumanoidStateType.Freefall then
+                        if XrgeLol.Combat.BetaAirshot then
+                        ZPred = 0
+                    end
+                        XrgeTables.Locals.JumpOffset = XrgeLol.Combat.Air.JumpOffset.Offset
+                    else
+                        ZPred = XrgeLol.Combat.Prediction.Horizontal
+                        XrgeTables.Locals.JumpOffset = 0
+                    end
+                end
+            end
+
+            XrgeTables.Functions.VelocitySpoof = function()
+                if XrgeLol.AntiAim.VelocitySpoofer.Enabled then
+                    --// Variables
+                    local Type = XrgeLol.AntiAim.VelocitySpoofer.Type
+                    local HumanoidRootPart = LocalPlayer.Character.HumanoidRootPart
+                    local Velocity = HumanoidRootPart.Velocity
+
+                    --// Main
+                    if Type == "Underground" then
+                        HumanoidRootPart.Velocity = HumanoidRootPart.Velocity + Vector3.new(0, -XrgeLol.AntiAim.VelocitySpoofer.Yaw, 0)
+                    elseif Type == "Sky" then
+                        HumanoidRootPart.Velocity = HumanoidRootPart.Velocity + Vector3.new(0, XrgeLol.AntiAim.VelocitySpoofer.Yaw, 0)
+                    elseif Type == "Multiplier" then
+                        HumanoidRootPart.Velocity = HumanoidRootPart.Velocity + Vector3.new(XrgeLol.AntiAim.VelocitySpoofer.Yaw, XrgeLol.AntiAim.VelocitySpoofer.Pitch, XrgeLol.AntiAim.VelocitySpoofer.Roll)
+                    elseif Type == "Custom" then
+                        HumanoidRootPart.Velocity = Vector3.new(XrgeLol.AntiAim.VelocitySpoofer.Yaw, XrgeLol.AntiAim.VelocitySpoofer.Pitch, XrgeLol.AntiAim.VelocitySpoofer.Roll)
+                    elseif Type == "Prediction Breaker" then
+                        HumanoidRootPart.Velocity = Vector3.new(0, 0, 0)
+                    end
+
+                    RunService.RenderStepped:Wait()
+                    HumanoidRootPart.Velocity = Velocity
+                end
+            end
+
+            XrgeTables.Functions.CSync = function()
+                if XrgeLol.AntiAim.CSync.Enabled then
+                    local Type = XrgeLol.AntiAim.CSync.Type
+                    local FakeCFrame = LocalPlayer.Character.HumanoidRootPart.CFrame
+                    XrgeTables.Locals.SavedCFrame = LocalPlayer.Character.HumanoidRootPart.CFrame
+                    if Type == "Target Strafe" and XrgeTables.Locals.IsTargetting and XrgeTables.Locals.Target and XrgeLol.Combat.Enabled then
+                        local CurrentTime = tick()
+                        FakeCFrame = CFrame.new(XrgeTables.Locals.Target.Character.HumanoidRootPart.Position) * CFrame.Angles(0, 2 * math.pi * CurrentTime * XrgeLol.AntiAim.CSync.TargetStrafe.Speed % (2 * math.pi), 0) * CFrame.new(0, XrgeLol.AntiAim.CSync.TargetStrafe.Height, XrgeLol.AntiAim.CSync.TargetStrafe.Distance)
+                    elseif Type == "Random Target" and XrgeTables.Locals.IsTargetting and XrgeTables.Locals.Target and XrgeLol.Combat.Enabled then
+                        FakeCFrame = CFrame.new(XrgeTables.Locals.Target.Character.HumanoidRootPart.Position + Vector3.new(math.random(-XrgeLol.AntiAim.CSync.RandomDistance, XrgeLol.AntiAim.CSync.RandomDistance), math.random(-0, XrgeLol.AntiAim.CSync.RandomDistance), math.random(-XrgeLol.AntiAim.CSync.RandomDistance, XrgeLol.AntiAim.CSync.RandomDistance))) * CFrame.Angles(math.rad(math.random(0, 360)), math.rad(math.random(0, 360)), math.rad(math.random(0, 360)))
+                    end
+
+                    LocalPlayer.Character.HumanoidRootPart.CFrame = FakeCFrame
+                    RunService.RenderStepped:Wait()
+                    if XrgeLol.AntiAim.CSync.Spoof  then
+                    LocalPlayer.Character.HumanoidRootPart.CFrame = XrgeTables.Locals.SavedCFrame
+                    end
+                end
+            end
+
+            XrgeTables.Functions.Network = function()
+                if XrgeLol.AntiAim.Network.Enabled then
+                    if (tick() - XrgeTables.Locals.NetworkPreviousTick) >= ((XrgeLol.AntiAim.Network.Amount / math.pi) / 10000) or (XrgeLol.AntiAim.Network.WalkingCheck and LocalPlayer.Character.Humanoid.MoveDirection.Magnitude > 0) then
+                        XrgeTables.Locals.NetworkShouldSleep = not XrgeTables.Locals.NetworkShouldSleep
+                        XrgeTables.Locals.NetworkPreviousTick = tick()
+                        sethiddenproperty(LocalPlayer.Character.HumanoidRootPart, "NetworkIsSleeping", XrgeTables.Locals.NetworkShouldSleep)
+                    end
+                end
+            end
+
+            XrgeTables.Functions.Speed = function()
+                if XrgeLol.Misc.Movement.Speed.Enabled then
+                    LocalPlayer.Character.HumanoidRootPart.CFrame = LocalPlayer.Character.HumanoidRootPart.CFrame + LocalPlayer.Character.Humanoid.MoveDirection * XrgeLol.Misc.Movement.Speed.Amount
+                end
+            end
+
+            XrgeTables.Functions.VelocityDesync = function()
+                if XrgeLol.AntiAim.VelocityDesync.Enabled then
+                    local HumanoidRootPart = LocalPlayer.Character.HumanoidRootPart
+                    local Velocity = HumanoidRootPart.Velocity
+                    local Amount = XrgeLol.AntiAim.VelocityDesync.Range * 1000
+                    HumanoidRootPart.Velocity = Vector3.new(math.random(-Amount, Amount), math.random(-Amount, Amount), math.random(-Amount, Amount))
+                    RunService.RenderStepped:Wait()
+                    HumanoidRootPart.Velocity = Velocity
+                end
+            end
+
+            XrgeTables.Functions.XHAHAHAHA = function()
+                if XrgeLol.AntiAim.XHAHAHAHA then
+                    setfflag("S2PhysicsSenderRate", 1)
+                    setfflag("VisualizationImprovements", 1)
+                    setfflag("VisualizeAllPropertyChanges", 1)
+                    setfflag("VisualizerTrackRotationPredictions", 1)
+                    setfflag("EnableInterpolationVisualizer", 1)
+                    RunService.RenderStepped:Wait()
+                end
+            end
+            
+            
+            XrgeTables.Functions.FFlagDesync = function()
+                if XrgeLol.AntiAim.FFlagDesync.Enabled then
+                    for FFlag, _ in pairs(XrgeLol.AntiAim.FFlagDesync.FFlags) do
+                        local Value = XrgeLol.AntiAim.FFlagDesync.Amount
+                        setfflag(FFlag, tostring(Value))
+
+                        RunService.RenderStepped:Wait()
+                        if XrgeLol.AntiAim.FFlagDesync.SetNew then
+                            setfflag(FFlag, XrgeLol.AntiAim.FFlagDesync.SetNewAmount)
+                        end
+                    end
+                end
+            end
+
+            XrgeTables.Functions.NoSlowdown = function()
+                if XrgeLol.Misc.Exploits.NoSlowDown then
+                    for _, Slowdown in pairs(LocalPlayer.Character.BodyEffects.Movement:GetChildren()) do
+                        Slowdown:Destroy()
+                    end
+                end
+            end
+
+            XrgeTables.Functions.UpdateLookAt = function()
+                if XrgeLol.Combat.Enabled and XrgeLol.Combat.Silent and XrgeLol.Combat.LookAt and XrgeTables.Locals.IsTargetting and XrgeTables.Locals.Target and LocalPlayer then
+                    LocalPlayer.Character.Humanoid.AutoRotate = false
+                    LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(LocalPlayer.Character.HumanoidRootPart.CFrame.Position, Vector3.new(XrgeTables.Locals.Target.Character.HumanoidRootPart.CFrame.X, LocalPlayer.Character.HumanoidRootPart.CFrame.Position.Y, XrgeTables.Locals.Target.Character.HumanoidRootPart.CFrame.Z))
+                else
+                    LocalPlayer.Character.Humanoid.AutoRotate = true
+                end
+            end
+
+            XrgeTables.Functions.UpdateSpectate = function()
+                if XrgeLol.Combat.Enabled and XrgeLol.Combat.Silent and XrgeLol.Combat.Spectate and XrgeTables.Locals.IsTargetting and XrgeTables.Locals.Target then
+                    Camera.CameraSubject = XrgeTables.Locals.Target.Character.Humanoid
+                else
+                    Camera.CameraSubject = LocalPlayer.Character.Humanoid
+                end
+            end
+        end
+
+        --// Esp Function
+        do
+
+        end
+    end
+
+    --// Connections
+    do
+        --// Combat Connections
+        do
+            XrgeTables.Functions.Connection(RunService.Heartbeat, function()
+                XrgeTables.Functions.MouseAim()
+
+                XrgeTables.Functions.Resolve()
+
+                XrgeTables.Functions.Air()
+
+                XrgeTables.Functions.UpdateLookAt()
+            end)
+
+            XrgeTables.Functions.Connection(RunService.RenderStepped, function()
+                XrgeTables.Functions.AutoSelect()
+
+                XrgeTables.Functions.UpdateSpectate()
+            end)
+        end
+
+        --// Other Connections
+        do
+            XrgeTables.Functions.Connection(RunService.RenderStepped, function()
+                XrgeTables.Functions.GunEvents()
+            end)
+        end
+
+        --// Anti Aim Connection
+        do
+            XrgeTables.Functions.Connection(RunService.Heartbeat, function()
+                XrgeTables.Functions.XHAHAHAHA()
+                
+                XrgeTables.Functions.CSync()
+
+                XrgeTables.Functions.Network()
+
+                XrgeTables.Functions.VelocityDesync()
+
+                XrgeTables.Functions.FFlagDesync()
+            end)
+        end
+
+        --// Movement Connections
+        do
+            XrgeTables.Functions.Connection(RunService.Heartbeat, function()
+                XrgeTables.Functions.Speed()
+
+                XrgeTables.Functions.NoSlowdown()
+            end)
+        end
+    end
+
+    --// Hooks
+    do
+        local __namecall
+        local __newindex
+        local __index
+
+        __index = hookmetamethod(game, "__index", newcclosure(function(Self, Index)
+            if not checkcaller() and XrgeLol.AntiAim.CSync.Enabled and XrgeLol.AntiAim.CSync.Spoof and XrgeTables.Locals.SavedCFrame and Index == "CFrame" and Self == LocalPlayer.Character.HumanoidRootPart then
+                return XrgeTables.Locals.SavedCFrame
+            end
+            return __index(Self, Index)
+        end))
+
+        __namecall = hookmetamethod(game, "__namecall", newcclosure(function(Self, ...)
+            local Arguments = {...}
+            local Method = tostring(getnamecallmethod())
+
+            if not checkcaller() and Method == "FireServer" then
+                for _, Argument in pairs(Arguments) do
+                    if typeof(Argument) == "Vector3" then
+                        XrgeTables.Locals.AntiAimViewer.MouseRemote = Self
+                        XrgeTables.Locals.AntiAimViewer.MouseRemoteFound = true
+                        XrgeTables.Locals.AntiAimViewer.MouseRemoteArgs = Arguments
+                        XrgeTables.Locals.AntiAimViewer.MouseRemotePositionIndex = _
+
+                        if XrgeLol.Combat.Enabled and XrgeLol.Combat.Silent and not XrgeLol.Combat.AntiAimViewer and XrgeTables.Locals.IsTargetting and XrgeTables.Locals.Target and not XrgeLol.Combat.UseIndex then
+                            Arguments[_] = (XrgeTables.Functions.GetTargetPredictedPosition().Position)
+                        end
+
+                        return __namecall(Self, unpack(Arguments))
+                    end
+                end
+            end
+            return __namecall(Self, ...)
+        end))
+
+local Sexy = {}
+local ClientThinf = game:GetService("Players").LocalPlayer
+Sexy[1] = hookmetamethod(ClientThinf:GetMouse(), "__index", newcclosure(function(self, index)
+    if index == "Hit" and XrgeLol.Combat.Enabled and XrgeLol.Combat.Silent and not XrgeLol.Combat.AntiAimViewer and XrgeTables.Locals.IsTargetting and XrgeTables.Locals.Target and XrgeLol.Combat.UseIndex then
+        
+            local position = CFrame.new((XrgeTables.Functions.GetTargetPredictedPosition().Position))
+            
+            return position
+    end
+    return Sexy[1](self, index)
+end))
+    end
+local library = loadstring(game:HttpGet("https://pastebin.com/raw/AJi1f0KC"))()
+
+local window = library:Window({Name = "Xrge <font color=\"rgb(0, 255, 0)\">.lol</font>", Size = Vector2.new(300, 300)})
+local ScreenGui = Instance.new("ScreenGui")
+local Frame = Instance.new("Frame")
+local TextButton = Instance.new("TextButton")
+local UITextSizeConstraint = Instance.new("UITextSizeConstraint")
+
+ScreenGui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.ResetOnSpawn = false
+
+Frame.Parent = ScreenGui
+Frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+Frame.BackgroundTransparency = 0
+Frame.Position = UDim2.new(1, -120, 0, 0)
+Frame.Size = UDim2.new(0, 100, 0, 50)
+
+TextButton.Parent = Frame
+TextButton.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+TextButton.BackgroundTransparency = 1
+TextButton.Size = UDim2.new(1, 0, 1, 0)
+TextButton.Font = Enum.Font.SourceSans
+TextButton.Text = "Xrge"
+TextButton.TextColor3 = Color3.fromRGB(0, 0, 0)
+TextButton.TextScaled = true
+TextButton.TextSize = 12
+TextButton.TextStrokeColor3 = Color3.fromRGB(0, 255, 0)
+TextButton.TextStrokeTransparency = 0
+TextButton.TextWrapped = true
+
+TextButton.MouseButton1Down:Connect(function()
+    library:SetOpen(not library.Open)
+    print("Library Open:", library.Open)
+end)
+
+local XRGECOMBAT = window:Page({Name = "Combat"})
+
+local main, trgt, cam = XRGECOMBAT:MultiSection({Sections = {"Main", "Target", "Cam"}, Zindex = 5, Side = "Left", Size = 315})
+
+main:Toggle({Name = "Enable", Callback = function(v)
+    XrgeLol.Combat.Enabled = v
+end})
+
+main:Toggle({Name = "Target Lock", Callback = function(v)
+    XrgeLol.Combat.Silent = v
+end})
+
+main:Toggle({Name = "Camera Lock", Callback = function(v)
+    XrgeLol.Combat.Camera = v
+end})
+
+candrag = true
+
+main:Toggle({Name = "Draggable Camlock", Callback = function(v)
+    candrag = v
+end})
+
+main:Button({Name = "Load Button", Callback = function()
+                if ButtonAlreadyLoaded then
+                library:Notification("Already Loaded.", 5, library.Accent)
+                return
+                end
+                ButtonAlreadyLoaded = true
+do
+local ScreeenGui = Instance.new("ScreenGui")
+local Fraame = Instance.new("Frame")
+local TeextButton = Instance.new("ImageButton")
+local UIITextSizeConstraint = Instance.new("UITextSizeConstraint")
+ScreeenGui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+ScreeenGui.ResetOnSpawn = false
+ScreeenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+Fraame.Parent = ScreeenGui
+Fraame.BackgroundColor3 = Color3.fromRGB(0,0,0)
+Fraame.BackgroundTransparency = 0.8
+Fraame.Position = UDim2.new(0.1, -75, 0.5, -25)
+Fraame.Size = UDim2.new(0, 90, 0, 90)
+Fraame.Draggable = true
+
+TeextButton.Parent = Fraame
+TeextButton.BackgroundColor3 = Color3.fromRGB(0,0,0)
+TeextButton.BackgroundTransparency = 1
+TeextButton.Size = UDim2.new(0, 75, 0, 75)
+TeextButton.AnchorPoint = Vector2.new(0.5,0.5)
+TeextButton.Position = UDim2.new(0.5, 0, 0.5, 0)
+TeextButton.Image = "rbxassetid://135595871306427"
+
+local uiiCorner = Instance.new("UICorner", Fraame)
+uiiCorner.CornerRadius = UDim.new(0, 9)
+
+TeextButton.MouseButton1Down:Connect(function()
+                    if XrgeLol.Combat.Enabled then
+                    XrgeTables.Locals.IsTargetting = not XrgeTables.Locals.IsTargetting
+                        local NewTarget = XrgeTables.Functions.GetClosestPlayerNumbah()
+                    XrgeTables.Locals.Target = XrgeTables.Locals.IsTargetting and NewTarget.Character and NewTarget or nil
+
+                        if XrgeLol.Combat.Alerts and XrgeTables.Locals.Target ~= nil  then
+                            library:Notification(string.format("Target: %s", XrgeTables.Locals.Target.Character.Humanoid.DisplayName), 5, library.Accent)
+                        end
+                    end
+end)
+                local inputService = game:GetService("UserInputService")
+                UIITextSizeConstraint.Parent = TeextButton
+                UIITextSizeConstraint.MaxTextSize = 30
+                function draggable(a)
+                    local b = game:GetService("UserInputService")
+                    local c, d, e, f
+                
+                    local function g(h)
+                        local i = h.Position - e
+                        a.Position = UDim2.new(f.X.Scale, f.X.Offset + i.X, f.Y.Scale, f.Y.Offset + i.Y)
+                    end
+                
+                    a.InputBegan:Connect(function(h)
+                        if not candrag then return end
+                        if h.UserInputType == Enum.UserInputType.MouseButton1 or h.UserInputType == Enum.UserInputType.Touch then
+                            c = true
+                            e = h.Position
+                            f = a.Position
+                            h.Changed:Connect(function()
+                                if h.UserInputState == Enum.UserInputState.End then
+                                    c = false
+                                end
+                            end)
+                        end
+                    end)
+                
+                    a.InputChanged:Connect(function(h)
+                        if h.UserInputType == Enum.UserInputType.MouseMovement or h.UserInputType == Enum.UserInputType.Touch then
+                            d = h
+                        end
+                    end)
+                
+                    b.InputChanged:Connect(function(h)
+                        if h == d and c then
+                            g(h)
+                        end
+                    end)
+                end
+                draggable(Fraame)
+end
+end})
+
+main:Button({Name = "Animations", Callback = function()
+    loadstring(game:HttpGet("https://pastebin.com/raw/DPtvnX6C",true))()
+end}) 
+
+
+    Name = "Aim Part",
+    Options = {
+        "Head", "UpperTorso", "LowerTorso",
+        "LeftUpperArm", "LeftLowerArm", "LeftHand", 
+        "RightUpperArm", "RightLowerArm", "RightHand", 
+        "LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+        "RightUpperLeg", "RightLowerLeg", "RightFoot",
+        "HumanoidRootPart"
+    },
+    Default = "HumanoidRootPart",
+    Callback = function(v)
+        XrgeLol.Combat.AimPart = v
+    end
+})
+
+main:Textbox({Name = "Horizontal Pred", Default = "0.22091", Callback = function(v)
+    XrgeLol.Combat.Prediction.Horizontal = tonumber(v)
+end})
+
+main:Textbox({Name = "Vertical Pred", Default = "0.160829", Callback = function(v)
+    XrgeLol.Combat.Prediction.Vertical = tonumber(v)
+end})
+
+main:Toggle({Name = "Auto Prediction", Callback = function(v)
+    XrgeLol.Combat.PingBased = v
+end})
+
+RunService.Stepped:Connect(function()
+    if XrgeLol.Combat.PingBased then
+        local pingvalue = game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValueString()
+        local split = string.split(pingvalue, '(')
+        local ping = tonumber(split[1])
+
+        XrgeLol.Combat.Prediction.Vertical = tonumber(ping / 1500)
+        if ping < 200 then
+            XrgeLol.Combat.Prediction.Horizontal = 0.2298343243234332
+        elseif ping < 170 then
+            XrgeLol.Combat.Prediction.Horizontal = 0.2265713
+        elseif ping < 160 then
+            XrgeLol.Combat.Prediction.Horizontal = 0.17242928282920019171790
+        elseif ping < 150 then
+            XrgeLol.Combat.Prediction.Horizontal = 0.168041982
+        elseif ping < 140 then
+            XrgeLol.Combat.Prediction.Horizontal = 0.1608313
+        elseif ping < 130 then
+            XrgeLol.Combat.Prediction.Horizontal = 0.169202692
+        elseif ping < 120 then
+            XrgeLol.Combat.Prediction.Horizontal = 0.160283017
+        elseif ping < 110 then
+            XrgeLol.Combat.Prediction.Horizontal = 0.15165
+        elseif ping < 100 then
+            XrgeLol.Combat.Prediction.Horizontal = 0.1483987
+        elseif ping < 80 then
+            XrgeLol.Combat.Prediction.Horizontal = 0.1402632
+        elseif ping < 60 then
+            XrgeLol.Combat.Prediction.Horizontal = 0.122582
+        elseif ping < 40 then
+            XrgeLol.Combat.Prediction.Horizontal = 0.100353
+        else
+            XrgeLol.Combat.Prediction.Horizontal = 0.115859
+        end
+    end
+end)
+
+    trgt:Toggle({Name = "Look At", Callback = function(v)
+        XrgeLol.Combat.LookAt = v
+    end})
+
+    trgt:Toggle({Name = "View At", Callback = function(v)
+        XrgeLol.Combat.Spectate = v
+    end})
+
+    cam:List({
+        Name = "Easing Style",
+        Options = {"Linear","Sine","Bounce","Elastic","Back","Quad","Quart","Quint","Exponential","Circular","Cubic"},
+        Default = "Sine",
+        Callback = function(v)
+            XrgeLol.Combat.EasingStyle = v
+        end
+    })
+
+    cam:List({
+        Name = "Easing Direction",
+        Options = {'In', 'Out', 'InOut'},
+        Default = "In",
+        Callback = function(v)
+            XrgeLol.Combat.EasingDirection = v
+        end
+    })
+
+    cam:Textbox({Name = "Smoothing", Default = "1", Callback = function(v)
+        XrgeLol.Combat.Smoothing.Horizontal = v
+    end})
+
+    local strafearea = XRGECOMBAT:Section({Name = " Target Strafe", Side = "Right", Size = 245})
+
+    strafearea:Toggle({Name = "Enabled", Callback = function(v)
+        XrgeLol.AntiAim.CSync.Enabled = v
+    end})
+
+    strafearea:Toggle({Name = "Spoof", Callback = function(v)
+        XrgeLol.AntiAim.CSync.Spoof = v
+    end})
+
+    strafearea:Toggle({Name = "Randomize", Callback = function(v)
+        XrgeLol.AntiAim.CSync.Type = v and "Random Target" or "Target Strafe"
+    end})
+
+    strafearea:Textbox({Name = "Randomize Value", Default = "1", Callback = function(v)
+        XrgeLol.AntiAim.CSync.RandomDistance = tonumber(v)
+    end})
+
+    strafearea:Textbox({Name = "Speed", Default = "1", Callback = function(v)
+        XrgeLol.AntiAim.CSync.TargetStrafe.Speed = tonumber(v)
+    end})
+
+    strafearea:Textbox({Name = "Height", Default = "1", Callback = function(v)
+        XrgeLol.AntiAim.CSync.TargetStrafe.Height = tonumber(v)
+    end})
+
+    strafearea:Textbox({Name = "Distance", Default = "1", Callback = function(v)
+        XrgeLol.AntiAim.CSync.TargetStrafe.Distance = tonumber(v)
+    end})
